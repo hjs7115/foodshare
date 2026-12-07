@@ -1,0 +1,39 @@
+name: fs-portfolio-deploy
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: lab-only-deploy-root
+      MYSQL_DATABASE: foodshare
+      MYSQL_USER: foodshare
+      MYSQL_PASSWORD: lab-only-app-password
+    volumes: ["deploy-db:/var/lib/mysql"]
+    networks: [deploy]
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -ufoodshare -e 'SELECT 1' foodshare"]
+      interval: 3s
+      timeout: 3s
+      retries: 50
+  backend:
+    image: ${BACKEND_IMAGE:?immutable image ID required}
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/foodshare?allowPublicKeyRetrieval=true&useSSL=false
+      SPRING_DATASOURCE_USERNAME: foodshare
+      SPRING_DATASOURCE_PASSWORD: lab-only-app-password
+      APP_JWT_SECRET: lab-only-jwt-secret-at-least-32-characters-long
+      APP_ADMIN_TOKEN: lab-only-admin-secret-at-least-32-characters
+      APP_FIREBASE_ENABLED: "false"
+      APP_DEMO_WORKER_ENABLED: "false"
+      SPRING_JPA_SHOW_SQL: "false"
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      JAVA_TOOL_OPTIONS: -Xmx384m
+    depends_on:
+      db:
+        condition: service_healthy
+    ports: ["127.0.0.1:18081:8080"]
+    networks: [deploy]
+networks:
+  deploy:
+    driver: bridge
+volumes:
+  deploy-db:

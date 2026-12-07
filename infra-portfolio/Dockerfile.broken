@@ -1,0 +1,3 @@
+FROM fs-lab-backend:3f78cdb
+# Deliberately broken candidate; safe only in the isolated lab.
+ENTRYPOINT ["java", "-jar", "/app/nonexistent.jar"]

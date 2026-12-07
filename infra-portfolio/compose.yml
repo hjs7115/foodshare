@@ -1,0 +1,38 @@
+name: fs-portfolio-lab
+services:
+  web-a:
+    image: nginx:1.28-alpine
+    volumes:
+      - ./nginx/a.conf:/etc/nginx/conf.d/default.conf:ro
+    networks: [lab]
+  web-b:
+    image: nginx:1.28-alpine
+    volumes:
+      - ./nginx/b.conf:/etc/nginx/conf.d/default.conf:ro
+    networks: [lab]
+  lb:
+    image: nginx:1.28-alpine
+    ports: ["127.0.0.1:18080:80"]
+    volumes:
+      - ./nginx/lb.conf:/etc/nginx/nginx.conf:ro
+    depends_on: [web-a, web-b]
+    networks: [lab]
+  source-db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: lab-only-root-password
+      MYSQL_DATABASE: foodshare_lab
+    volumes: ["source-data:/var/lib/mysql", "./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro"]
+    networks: [lab]
+  restore-db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: lab-only-restore-password
+    volumes: ["restore-data:/var/lib/mysql"]
+    networks: [lab]
+networks:
+  lab:
+    driver: bridge
+volumes:
+  source-data:
+  restore-data:

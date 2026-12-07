@@ -1,0 +1,77 @@
+name: Infrastructure portfolio verification
+on:
+  push:
+    branches: [codex/infra-portfolio-20261207]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: infra-portfolio-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  failover-backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start isolated Nginx and MySQL lab
+        working-directory: infra-portfolio
+        run: |
+          mkdir -p evidence
+          docker compose up -d
+      - name: Verify failover and backup recovery
+        working-directory: infra-portfolio
+        run: python3 scripts/verify.py 2>&1 | tee evidence/verification.log
+      - name: Capture environment
+        if: always()
+        working-directory: infra-portfolio
+        run: |
+          { date -u -Is; uname -a; docker version; docker compose version; docker compose ps; docker image ls --digests; } > evidence/environment.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: failover-backup-evidence
+          path: infra-portfolio/evidence
+      - name: Stop lab
+        if: always()
+        working-directory: infra-portfolio
+        run: docker compose down
+  foodshare-delivery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Backend tests
+        run: |
+          mkdir -p infra-portfolio/evidence
+          bash gradlew test --no-daemon --max-workers=2 2>&1 | tee infra-portfolio/evidence/backend-tests.log
+      - name: Frontend tests and build
+        run: |
+          npm ci
+          npm test 2>&1 | tee infra-portfolio/evidence/frontend-tests.log
+          npm run build 2>&1 | tee infra-portfolio/evidence/frontend-build.log
+      - name: Build actual FoodShare backend image
+        run: docker build -t fs-lab-backend:3f78cdb -f Dockerfile.backend . 2>&1 | tee infra-portfolio/evidence/backend-build.log
+      - name: Verify successful deployment and failed candidate rollback
+        run: python3 infra-portfolio/scripts/verify-deploy.py 2>&1 | tee infra-portfolio/evidence/deploy-verification.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: delivery-evidence
+          path: |
+            infra-portfolio/evidence
+            build/test-results/test
+            build/reports/tests/test
+      - name: Stop staging
+        if: always()
+        env:
+          BACKEND_IMAGE: fs-lab-backend:3f78cdb
+        run: docker compose -f infra-portfolio/compose.deploy.yml down

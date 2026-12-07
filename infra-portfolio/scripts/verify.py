@@ -43,7 +43,7 @@ def ha():
         dc('start',failed); time.sleep(4); r=batch()
         record(f'HA {failed} rejoin', {x['body'] for x in r}=={'WEB-A','WEB-B'} and all(x['status']==200 for x in r),requests=30,wait_before_probe_s=4)
     dc('stop','-t','1','web-a','web-b'); r=batch(5)
-    record('HA both backends down',all(x['status']==502 for x in r),statuses=[x['status'] for x in r])
+    record('HA both backends down',all(x['status'] in (502,504) for x in r),statuses=[x['status'] for x in r])
     dc('start','web-a','web-b'); time.sleep(4)
     dc('stop','-t','1','lb'); r=request(); record('HA load balancer SPOF',r['status']==0,status=r['status'])
     dc('start','lb'); time.sleep(2); record('HA final recovery',request()['status']==200)

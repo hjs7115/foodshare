@@ -13,7 +13,8 @@ for n in {1..90}; do
  sleep 2
 done
 gzip -dc db.sql.gz | docker exec -i "$name" mysql -uroot restore_test
-docker exec "$name" mysqlcheck -uroot restore_test >/dev/null
+checks=$(docker exec "$name" mysql -uroot -Nse 'SHOW TABLES' restore_test | sed 's/.*/CHECK TABLE `&`;/' | docker exec -i "$name" mysql -uroot -NB restore_test)
+if echo "$checks" | grep -v $'\tstatus\tOK$'; then exit 1; fi
 tables=$(docker exec "$name" mysql -uroot -Nse 'SHOW TABLES' restore_test | wc -l)
 expected=$(gzip -dc db.sql.gz | grep -c '^CREATE TABLE')
 test "$tables" -eq "$expected"

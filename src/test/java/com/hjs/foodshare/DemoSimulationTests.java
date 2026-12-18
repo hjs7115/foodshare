@@ -283,6 +283,8 @@ class DemoSimulationTests {
    var screening=inbound.queueScreening(postId);
    assertNotNull(screening);
    inbound.screenAndFinish(screening);
+   // Avoid a sub-microsecond database rounding race with the worker's due-time check.
+   tx(()->{em.find(DemoInboundJob.class,postId).dueAt=LocalDateTime.now().minusSeconds(1);return null;});
    inbound.prepare(postId);
    Long requestId=tx(()->em.find(DemoInboundJob.class,postId).requestId);
    assertNotNull(requestId,()->tx(()->{var j=em.find(DemoInboundJob.class,postId);return "screened="+j.screened+", finished="+j.finished+", due="+j.dueAt+", now="+LocalDateTime.now()+", enabled="+demo.enabled()+", allowed="+safety.canParticipate(f.user);}));

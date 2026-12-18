@@ -1,5 +1,7 @@
 #!/bin/bash
 set -euo pipefail
+exec 8>"$HOME/bantting-ops/release.lock"
+flock -w 1200 8
 cd "$HOME/bantting-db"
 exec 9>.lock
 flock -w 90 9
